@@ -342,7 +342,7 @@ const BD={
   theater:{name:'Tiyatro',size:3,hp:1000,cost:{wood:200,stone:120,gold:50},time:35,sight:4,age:2,hot:'T',serve:40,desc:'Gösteriler düzenler, 40 kişiye eğlence sağlar.'},
   worship:{name:'İbadethane',size:3,hp:1400,cost:{wood:100,stone:200,gold:50},time:40,sight:5,age:1,hot:'R',serve:50,desc:'Halkın inanç ihtiyacını karşılar, 50 kişiye hizmet verir.'},
   mill:{name:'Değirmen',size:2,hp:700,cost:{wood:120,stone:30},time:20,drop:['food'],sight:4,age:1,hot:'Z',desc:'Buğday ve mısırı una öğütür (1 tahıl → 1 un). Unu Fırın ekmeğe çevirir. Yiyecek bırakma noktası.'},
-  forester:{name:'Ormancı Kulübesi',size:2,hp:600,cost:{wood:90},time:15,sight:5,age:1,hot:'V',desc:'Ormancı çevresine sürekli fidan diker, fidanlar yaklaşık 1 dakikada ağaca dönüşür. Odun tükenmez.'},
+  forester:{name:'Ormancı Kulübesi',size:2,hp:600,cost:{wood:90},time:15,sight:5,age:1,hot:'V',desc:'Ormancı çevresine sürekli fidan diker, fidanlar yaklaşık 4 dakikada ağaca dönüşür. Çevrede 20 ağaç varsa dikmeyi bırakır.'},
   lumber:{name:'Oduncu Kulübesi',size:2,hp:650,cost:{wood:80},time:14,drop:['wood'],train:['lumber'],sight:4,age:1,hot:'U',desc:'Oduncu eğitir, odun bırakma noktası. Fırını kesilen odundan yakıt yapar (2 odun → 1 yakıt).'},
   school:{name:'Okul',size:3,hp:900,cost:{wood:150,stone:80},time:30,sight:4,age:1,hot:'O',serve:20,fuel:true,desc:'20 kişiye eğitim verir. Eğitim toplama hızını %10\'a kadar artırır. Yakıt harcar.'},
   hospital:{name:'Hastane',size:3,hp:1000,cost:{wood:150,stone:100,gold:50},time:35,sight:5,age:2,hot:'J',serve:25,fuel:true,desc:'25 kişiye sağlık hizmeti verir, yakınındaki birimleri hızla iyileştirir. Yakıt harcar.'},
@@ -1089,8 +1089,8 @@ function updBuildingRaw(b){
     if(grain>0.5&&roomFor(P,'un')>0.5){const use=Math.min(0.6*PS,grain);const fromW=Math.min(use,P.food.wheat||0);P.food.wheat=(P.food.wheat||0)-fromW;P.food.corn=(P.food.corn||0)-(use-fromW);P.res.un=(P.res.un||0)+use;b.burning=true}else b.burning=false}
   if(b.kind==='smith'&&b.fuelOn!==false){const P=players[b.owner],rate=0.25*PS;const fuelK=(P.res.coal||0)>=rate*0.5?'coal':(P.res.yakit||0)>=rate*0.5?'yakit':null;
     if((P.res.iron||0)>=rate&&fuelK&&roomFor(P,'alet')>0){P.res.iron-=rate;P.res[fuelK]-=rate*0.5;P.res.alet=(P.res.alet||0)+rate;b.burning=true;b.fuelK=fuelK}else b.burning=false}
-  if(b.kind==='forester'){b.plantT=(b.plantT||0)-PS;if(b.plantT<=0){b.plantT=5;let n=0;const cx=b.tx+1,cy=b.ty+1;for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++){if(x<0||y<0||x>=N||y>=N)continue;const r=resAt[y*N+x];if(r&&r.type==='sapling')n++}
-    b.full=true;if(n<6){for(let tries=0;tries<50;tries++){const a=R()*Math.PI*2,d=2+R()*5.5,x=Math.round(cx-0.5+Math.cos(a)*d),y=Math.round(cy-0.5+Math.sin(a)*d);if(x<1||y<1||x>=N-1||y>=N-1)continue;const i=y*N+x;if(terrain[i]||block[i]||bAt[i]||resAt[i])continue;let near=false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(bAt[(y+dy)*N+x+dx])near=true}if(near||units.some(u=>(u.x/T|0)===x&&(u.y/T|0)===y))continue;
+  if(b.kind==='forester'){b.plantT=(b.plantT||0)-PS;if(b.plantT<=0){b.plantT=30;let n=0,sap=0;const cx=b.tx+1,cy=b.ty+1;for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++){if(x<0||y<0||x>=N||y>=N)continue;const r=resAt[y*N+x];if(r&&(r.type==='sapling'||r.type==='tree')){n++;if(r.type==='sapling')sap++}}
+    b.full=true;if(n<20&&sap<3){for(let tries=0;tries<50;tries++){const a=R()*Math.PI*2,d=2+R()*5.5,x=Math.round(cx-0.5+Math.cos(a)*d),y=Math.round(cy-0.5+Math.sin(a)*d);if(x<1||y<1||x>=N-1||y>=N-1)continue;const i=y*N+x;if(terrain[i]||block[i]||bAt[i]||resAt[i])continue;let near=false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(bAt[(y+dy)*N+x+dx])near=true}if(near||units.some(u=>(u.x/T|0)===x&&(u.y/T|0)===y))continue;
       const sp=addRes('sapling',x,y,0,[]);if(sp){b.full=false;sp.amount=0;fx.push({k:'heal',x:sp.cx,y:sp.cy-6,t:0,life:0.8})}break}}}}
   if(b.kind==='lumber'&&b.fuelOn!==false){const P=players[b.owner];if(P.res.wood>50&&roomFor(P,'yakit')>0){const use=Math.min(PS,P.res.wood-50);P.res.wood-=use;P.res.yakit=(P.res.yakit||0)+use*0.5;b.burning=true}else b.burning=false}
   }
@@ -1258,7 +1258,20 @@ function tick(){
   for(const b of buildings)if(b.built)players[b.owner].popCap+=popOf(b);
   for(const P of players)P.popCap=Math.min(200,P.popCap);if(players[0]&&CH().pop)players[0].popCap+=CH().pop;
   if(G.tick%15===0)recalcCaps();
-  if(G.tick%30===0){cityUpdate();for(const r of resources){if(r.type==='sapling'&&!r.dead){r.amount+=100/120;if(r.amount>=100){r.type='tree';r.amount=r.max=RES_T.tree.amt}}}}
+  if(G.tick%30===0){cityUpdate();for(const r of resources){if(r.type==='sapling'&&!r.dead){r.amount+=100/480;if(r.amount>=100){r.type='tree';r.amount=r.max=RES_T.tree.amt}}}}
+  if(G.tick%60===0){const P=players[0],n=P.pop,bn=buildings.filter(b=>b.owner===0&&b.built&&!b.dead).length;
+    const eat=(k,x)=>{P.res[k]=Math.max(0,(P.res[k]||0)-x)};
+    /* yemek: kişi başı dakikada 0.6 */
+    const f=Math.min(n/100,Math.max(0,P.res.food));if(f>0){takeFood(P,f);P.res.food-=f}
+    if(n>0&&P.res.food<1&&G.t-(G.foodWarn||-99)>45){G.foodWarn=G.t;toast('Yiyecek bitti! Halk aç, mutluluk düşüyor.','warn')}
+    /* giysiler eskir */
+    const g=P.res.giysi||0;if(g>0){const left=Math.max(0,g-n/400);for(const k in P.giyim)P.giyim[k]*=left/g;P.res.giysi=left}
+    eat('derigiysi',n/1200);
+    for(const k of ['tuz','seker','yag','sabun','mum'])eat(k,n/1200);
+    eat('kup',n/2400);
+    /* bina bakımı */
+    eat('wood',bn/60);eat('stone',bn/150);eat('kereste',bn/300);eat('tugla',bn/300);eat('cam',bn/600);
+  }
   if(G.tick%60===0){const P=players[0],ws=P.pop/120,ss=P.pop/480;P.res.su=Math.max(0,(P.res.su||0)-ws);P.res.ayakkabi=Math.max(0,(P.res.ayakkabi||0)-ss);
     const wm=ws>0?P.res.su/(ws*60):99,sm=ss>0?P.res.ayakkabi/(ss*60):99;
     if(P.res.su<0.05){if(G.t-(G.waterWarn||-99)>45){G.waterWarn=G.t;toast('Su bitti! Halk susuz, çalışma %20 yavaşladı. Kuyu kur.','warn')}}else if(wm<2&&G.t-(G.waterWarn||-99)>60){G.waterWarn=G.t;toast(`Su azalıyor: yaklaşık ${Math.max(1,Math.round(wm))} dakika yeter`,'warn')}
@@ -2190,7 +2203,7 @@ function statusOf0(e){
     if(e.kind==='worship'){return `${BD.worship.serve} kişiye hizmet · şehir inancı %${Math.round(cityOf(0).rel*100)}`}
     if(e.kind==='weaver'){return e.fuelOn===false?'Dokuma durduruldu':e.burning?`Dokuyor: dakikada 24 ${e.src==='yun'?'yün':'pamuk'} → 12 kumaş`:'Yün ya da pamuk yok: koyun yetiştir ya da tarlaya pamuk ek'}
     if(e.kind==='mill'){return e.fuelOn===false?'Değirmen durduruldu':e.burning?'Öğütüyor: dakikada 36 tahıl → 36 un (Fırın ekmeğe çevirir)':'Tahıl yok: tarlalarda buğday ya da mısır ek'}
-    if(e.kind==='forester'){let n=0;for(let y=e.ty-5;y<=e.ty+6;y++)for(let x=e.tx-5;x<=e.tx+6;x++){if(x<0||y<0||x>=N||y>=N)continue;const r=resAt[y*N+x];if(r&&r.type==='sapling')n++}return n?`Fidan dikiyor · büyüyen fidan: ${n} · her 5 saniyede bir yenisi`:e.full?'Çevrede boş yer yok, kulübeyi açık bir alana taşı':'Fidan dikmeye hazırlanıyor'}
+    if(e.kind==='forester'){let n=0;for(let y=e.ty-5;y<=e.ty+6;y++)for(let x=e.tx-5;x<=e.tx+6;x++){if(x<0||y<0||x>=N||y>=N)continue;const r=resAt[y*N+x];if(r&&r.type==='sapling')n++}return n?`Fidan dikiyor · büyüyen fidan: ${n} · çevrede en fazla 20 ağaç`:e.full?'Çevrede boş yer yok, kulübeyi açık bir alana taşı':'Fidan dikmeye hazırlanıyor'}
     if(e.kind==='smith'&&!e.queue.length){const P=players[0];return (e.fuelOn===false?'Alet üretimi durduruldu':e.burning?`Alet üretiyor: dakikada 15 alet (${e.fuelK==='yakit'?'yakıt':'kömür'} yakıyor)`:'Alet için demir ve kömür ya da yakıt gerekli')+((P.res.alet||0)>=1?' · işçiler aletli: +%10':'')}
     if(e.kind==='smith'){const P=players[e.owner],done=Object.keys(TECH).filter(k=>P.tech[k]).map(k=>TECH[k].name);return done.length?'Tamamlanan: '+done.join(', '):'Demir ve kömürle geliştirme yap'}
     if(e.kind==='store'){const L=STORE_LV[e.lvl||1];return `${L.name}: her mala +${Math.round(CAP_STORE*L.mul)} yer`+((e.lvl||1)<3?` · ${STORE_LV[(e.lvl||1)+1].name} olunca +${Math.round(CAP_STORE*STORE_LV[(e.lvl||1)+1].mul)}`:' · en üst seviye')+' · E: tüm depoları göster'}
