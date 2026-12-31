@@ -214,8 +214,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15p
         <h2>Yeni oyun</h2>
         <div class="diff">
           <button class="dbtn" type="button" data-diff="peace"><b>Barış</b><span>Rakip yok, saldırı yok. Hedef: Kale Çağı ve 50 nüfus</span></button>
-          <button class="dbtn" type="button" data-diff="easy"><b>Kolay</b><span>İlk saldırı ~10. dakika, küçük ordular</span></button>
-          <button class="dbtn" type="button" data-diff="normal"><b>Normal</b><span>İlk saldırı ~7. dakika</span></button>
+          <button class="dbtn" type="button" data-diff="easy"><b>Kolay</b><span>İlk saldırı ~30. dakika, küçük ordular</span></button>
+          <button class="dbtn" type="button" data-diff="normal"><b>Normal</b><span>İlk saldırı ~20. dakika</span></button>
           <button class="dbtn" type="button" data-diff="hard"><b>Zor</b><span>Hızlı ekonomi, ~5. dakikada baskın</span></button>
         </div>
         <h2>Kontroller</h2>
@@ -456,8 +456,8 @@ let ANIM=0;
 const AGES=[null,{name:'Karanlık Çağ'},{name:'Feodal Çağ',to:"Feodal Çağ'a geç",cost:{food:400},time:35,desc:'Okçu Menzili, Gözcü Kulesi, Kılıççı ve yeni Şehir Merkezi açılır.'},{name:'Kale Çağı',to:"Kale Çağı'na geç",cost:{food:600,gold:250},time:45,desc:'Ahır ve Şövalye açılır. Tüm birimler +1 saldırı kazanır.'},{name:'İmparatorluk Çağı',to:"İmparatorluk Çağı'na geç",cost:{food:1000,gold:500,tugla:80,cam:30},time:60,desc:'Saray ve Tüfekçi açılır. Tüm işçiler %10 daha hızlı çalışır.'},{name:'Sanayi Çağı',to:"Sanayi Çağı'na geç",cost:{food:1500,gold:900,iron:250,coal:250,kereste:120},time:80,desc:'Fabrika ve Top açılır. Tüm üretim binaları %25 daha hızlı çalışır.'}];
 const DIFF={
   peace:{name:'Barış',peace:true,mul:1,first:1e9,interval:1e9,wave:999,grow:0,maxV:0,towers:0},
-  easy:{name:'Kolay',mul:0.8,first:600,interval:270,wave:5,grow:2,maxV:16,towers:0},
-  normal:{name:'Normal',mul:1.05,first:420,interval:215,wave:7,grow:3,maxV:22,towers:1},
+  easy:{name:'Kolay',mul:0.8,first:1800,interval:270,wave:5,grow:2,maxV:16,towers:0},
+  normal:{name:'Normal',mul:1.05,first:1200,interval:215,wave:7,grow:3,maxV:22,towers:1},
   hard:{name:'Zor',mul:1.35,first:300,interval:170,wave:9,grow:4,maxV:28,towers:2}
 };
 const RSVG={
@@ -724,11 +724,11 @@ function updJob(u){
   if(!u.haul&&u.owner===0&&(u.haulT||0)<=G.t){u.haulT=G.t+0.5;u.haul=pickHaul(u,b);if(u.haul){u.path=null;u.pathReq=null;u.gk=''}}
   const h=u.haul;
   if(h&&h.amt<=0){
-    const P=players[u.owner],d=nearestDrop(u.owner,u.x,u.y,isFd(h.k)?'food':h.k);
+    const P=players[u.owner],d=h.k==='atik'?fullest():nearestDrop(u.owner,u.x,u.y,isFd(h.k)?'food':h.k);
     if(!d){u.haul=null;return}
     const a=approach(u,bRect(d),true,24);
     if(a===-1){u.haul=null;u.haulT=G.t+5;u.gk=''}
-    else if(a===true){const x=Math.min(h.q,storeAmt(P,h.k));if(x>0){if(h.cart){const yem=['wheat','corn'].find(f=>storeAmt(P,f)>=1);if(yem)storeAdd(P,yem,-1);else h.cart=false}const y=h.cart?x:Math.min(x,HAUL);storeAdd(P,h.k,-y);h.amt=y}else u.haul=null;u.path=null;u.gk=''}
+    else if(a===true){const x=Math.min(h.q,storeAmt(P,h.k));if(x>0){if(h.cart){const yem=['yem','wheat','corn'].find(f=>storeAmt(P,f)>=1);if(yem)storeAdd(P,yem,-1);else h.cart=false}const y=h.cart?x:Math.min(x,HAUL);storeAdd(P,h.k,-y);h.amt=y}else u.haul=null;u.path=null;u.gk=''}
     return;
   }
   const a=approach(u,bRect(b),true,24);if(a===-1){clearTask(u);return}
@@ -799,7 +799,7 @@ function updGather(u){
   }
   if(distRectPx(u.x,u.y,rect)>(isFarm?10:30)){u.phase='toRes';return}
   u.face=(isFarm?r.cx:r.cx)>=u.x?1:-1;u.working=true;u.anim+=STEP*6;
-  const rate=(isFarm?GRATE.farm*farmMul(r):GRATE[r.type==='meat'?'meat':kind])*workMul(u,isFarm,kind)*(u.owner===1?G.aiMul:1);
+  const rate=(isFarm?GRATE.farm*farmMul(r)*SEASONS[seasonNo()][1]:GRATE[r.type==='meat'?'meat':kind])*workMul(u,isFarm,kind)*(isFarm?fert(u):1)*(u.owner===0&&G.dirty?0.85:1)*(u.owner===1?G.aiMul:1);
   if(isFarm){r.grow=(r.grow||0)+STEP/24;if(r.grow>=1){r.grow=0;if(r.owner===0)fx.push({k:'harvest',x:r.cx,y:r.cy,t:0,life:1})}}
   let amt=rate*STEP;if(!isFarm)amt=Math.min(amt,r.amount);
   if(!u.carry)u.carry={type:kind,amt:0};if(kind==='food')u.carry.sub=foodSub(r);
@@ -1017,15 +1017,19 @@ function needsOf(b){
     for(const k in all)m[k]=Math.max(m[k]||0,10*all[k]/top,1)}
   return Object.keys(m).map(k=>g(k,m[k]));
 }
-const storeAmt=(P,k)=>Math.max(0,isFd(k)?Math.min((P.food&&P.food[k])||0,P.res.food):(P.res[k]||0));
-function storeAdd(P,k,x){if(isFd(k)){P.food=P.food||{};P.food[k]=(P.food[k]||0)+x;P.res.food+=x}else P.res[k]=(P.res[k]||0)+x}
+const latrines=()=>buildings.filter(b=>b.kind==='latrine'&&b.built&&!b.dead&&b.owner===0);
+const fullest=()=>latrines().sort((a,b)=>(b.atik||0)-(a.atik||0))[0];
+const feedF=b=>b.owner!==0?1:b.fed?1.2:0.6;
+function fert(u){const P=players[0],x=0.015*STEP;if(u.owner!==0||seasonNo()===3||(P.res.gubre||0)<x)return 1;P.res.gubre-=x;return 1.35}
+const storeAmt=(P,k)=>k==='atik'?((fullest()||{}).atik||0):Math.max(0,isFd(k)?Math.min((P.food&&P.food[k])||0,P.res.food):(P.res[k]||0));
+function storeAdd(P,k,x){if(k==='atik'){const l=fullest();if(l)l.atik=Math.max(0,(l.atik||0)+x);return}if(isFd(k)){P.food=P.food||{};P.food[k]=(P.food[k]||0)+x;P.res.food+=x}else P.res[k]=(P.res[k]||0)+x}
 function pickHaul(u,b){
   const need=needsOf(b);if(!need)return null;const P=players[u.owner],inv=b.inv||{};let best=null,low=0.25;
   for(const g of need){
     const have=g.k.reduce((a,k)=>a+(inv[k]||0),0)/g.n;if(have>=low)continue;
     const k=g.k.find(k=>storeAmt(P,k)>=0.5);if(!k)continue;
     if(units.some(o=>o!==u&&!o.dead&&o.haul&&o.target===b&&g.k.includes(o.haul.k)))continue;
-    const cart=units.filter(o=>o!==u&&!o.dead&&o.haul&&o.haul.cart).length<Math.floor(P.res.araba||0)&&(storeAmt(P,'wheat')>=1||storeAmt(P,'corn')>=1);
+    const cart=units.filter(o=>o!==u&&!o.dead&&o.haul&&o.haul.cart).length<Math.floor(P.res.araba||0)&&['yem','wheat','corn'].some(f=>storeAmt(P,f)>=1);
     best={k,q:cart?Math.min(30,g.n*3):Math.min(HAUL,g.n),amt:0,cart};low=have;
   }
   return best;
@@ -1040,7 +1044,56 @@ function produceLocal(b){
   for(const k of keys){if(isFd(k)){const left=P.food[k]||0;inv[k]=left;P.food[k]=saved[k];P.res.food+=saved[k]-left}else{inv[k]=P.res[k]||0;P.res[k]=saved[k]}}
 }
 function updBuilding(b){produceLocal(b)}
+/* ---- Mevsimler ---- */
+const SEASON=300,SEASONS=[['🌱 İlkbahar',0.8],['☀️ Yaz',1],['🍂 Sonbahar',1.25],['❄️ Kış',0]];
+const seasonNo=()=>Math.floor(G.t/SEASON)%4;
+function seasonTick(){
+  const i=seasonNo(),P=players[0];
+  let w=P.pop/200;for(const l of latrines().sort((a,b)=>(a.atik||0)-(b.atik||0))){const x=Math.min(w,30-(l.atik||0));l.atik=(l.atik||0)+x;w-=x}
+  G.dirty=P.pop>=15&&w>0.01;
+  if(G.dirty&&G.t-(G.dirtWarn||-999)>90){G.dirtWarn=G.t;toast('Atık birikiyor, işler yavaşlıyor! Tuvalet ve Gübrelik kur.','warn')}
+  if(G.lastSeason!==undefined&&G.lastSeason!==i)toast(SEASONS[i][0]+(i===3?': tarlalar ürün vermez, ısınma için odun gerekir.':' başladı.'),i===3?'warn':'');
+  G.lastSeason=i;
+  if(i===2&&SEASON-G.t%SEASON<=60&&G.winterWarn!==Math.floor(G.t/SEASON)){G.winterWarn=Math.floor(G.t/SEASON);toast('Kışa 1 dakika kaldı: yiyecek ve odun biriktir.','warn')}
+  if(i===3){P.res.wood=Math.max(0,P.res.wood-P.pop/100);
+    if(P.res.wood<1&&G.t-(G.coldWarn||-99)>45){G.coldWarn=G.t;toast('Odun bitti! Halk üşüyor.','warn')}}
+}
+/* ---- Ekonomi göstergesi: son 60 saniyede depoya giren ve çıkan ---- */
+let eco=null;
+function ecoSample(){
+  const P=players[0],cur=Object.assign({},P.res),slot=Math.floor(G.t/5);
+  for(const k in P.food||{})cur['f:'+k]=P.food[k];
+  if(!eco||eco.P!==P)eco={P,prev:cur,b:[],t0:G.t};
+  let b=eco.b[eco.b.length-1];
+  if(!b||b.slot!==slot){eco.b.push(b={slot,in:{},out:{}});if(eco.b.length>12)eco.b.shift()}
+  for(const k in cur){const d=cur[k]-(eco.prev[k]||0);if(d>0)b.in[k]=(b.in[k]||0)+d;else if(d<0)b.out[k]=(b.out[k]||0)-d}
+  eco.prev=cur;
+}
+const ecoBox=document.createElement('div');
+ecoBox.style.cssText='position:fixed;right:8px;top:64px;z-index:5;background:rgba(30,22,14,.93);color:#f4e6c8;border:1px solid #8a6a3a;border-radius:8px;padding:6px 8px;font:12px sans-serif;max-height:60vh;overflow:auto;display:none';
+ecoBox.innerHTML='<button type="button" style="cursor:pointer"></button><div></div>';
+document.body.appendChild(ecoBox);
+const winterTint=document.createElement('div');
+winterTint.style.cssText='position:fixed;inset:0;pointer-events:none;background:rgba(200,225,255,.14);z-index:1;display:none';
+document.body.appendChild(winterTint);
+let ecoOpen=false;
+ecoBox.firstChild.onclick=()=>{ecoOpen=!ecoOpen;ecoDraw()};
+function ecoDraw(){
+  const on=!!(eco&&players[0]===eco.P);ecoBox.style.display=on?'block':'none';
+  winterTint.style.display=on&&seasonNo()===3?'block':'none';if(!on)return;
+  const left=Math.ceil(SEASON-G.t%SEASON);
+  ecoBox.firstChild.textContent=`${SEASONS[seasonNo()][0]} ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} · 📊 Ekonomi`;
+  if(!ecoOpen){ecoBox.lastChild.innerHTML='';return}
+  const span=Math.min(60,Math.max(5,G.t-eco.t0)),sum={};
+  for(const b of eco.b)for(const d of ['in','out'])for(const k in b[d]){(sum[k]=sum[k]||{in:0,out:0})[d]+=b[d][k]*60/span}
+  const rows=Object.keys(sum).filter(k=>k!=='food'||!eco.P.food).map(k=>{const v=sum[k],n=v.in-v.out,id=k.replace('f:','');
+    return [n,`<tr style="color:${n<-0.5?'#ff8a70':'inherit'}"><td>${RNAME[id]||(FOODS[id]&&FOODS[id].name)||id}</td><td>+${v.in.toFixed(1)}</td><td>−${v.out.toFixed(1)}</td><td>${n>0?'+':''}${n.toFixed(1)}</td></tr>`]}).sort((a,b)=>a[0]-b[0]);
+  ecoBox.lastChild.innerHTML=`<table style="border-spacing:8px 2px;text-align:right"><tr><th>Ürün</th><th>Giren</th><th>Çıkan</th><th>Net /dk</th></tr>${rows.map(r=>r[1]).join('')}</table>`;
+}
+setInterval(ecoDraw,1000);
+
 function updBuildingRaw(b){
+  if(b.kind==='barn'&&b.owner===0&&b.animals){const P=players[0],x=b.animals.length*0.02*STEP;b.fed=x>0&&(P.res.yem||0)>=x;if(b.fed)P.res.yem-=x}
   if(b.built&&b.owner===0){const P=players[0],eat=(k,r)=>{const x=r*STEP;if((P.res[k]||0)<x)return false;P.res[k]-=x;return true};
     if(b.kind==='school'){b.book=eat('kitap',0.02);b.lit=eat('mum',0.01)}
     else if(b.kind==='worship')b.lit=eat('mum',0.02);
@@ -1096,9 +1149,9 @@ function updBuildingRaw(b){
   }
   if(b.kind==='theater')b.burning=Math.sin(G.t*0.2)>0;
   if(b.kind==='hospital'&&G.tick%30===0){const pw=b.fuelOK===false?0.75:1.5;for(const u of units){if(u.owner===b.owner&&u.hp<u.maxHp&&Math.hypot(u.x-b.cx,u.y-b.cy)<6*T){healUnit(u,pw*(b.salve?1.6:1));u.regenWhy='hospital';if(R()<0.15)fx.push({k:'heal',x:u.x,y:u.y-20,t:0,life:0.8})}}}
-  if(b.kind==='barn'&&b.animals){const P=players[b.owner],hd=hideRate(b);if(hd){const d=Math.min(hd*STEP/60*barnStaff(b),roomFor(P,'deri'));if(d>0)P.res.deri=(P.res.deri||0)+d}}
-  if(b.kind==='barn'&&b.animals){const P=players[b.owner],sh=b.animals.filter(a=>a==='sheep').length;if(sh){const w=Math.min(sh*0.05*STEP*barnStaff(b),roomFor(P,'yun'));if(w>0)P.res.yun=(P.res.yun||0)+w}}
-  if(b.kind==='barn'){const r=barnRate(b);if(r){const P=players[b.owner];const amt=Math.min(r*STEP,roomFor(P,'food'));if(amt>0){P.res.food+=amt;P.stats.gathered+=amt;let base=0;for(const a of b.animals)base+=ANIMALS[a].rate;for(const a of b.animals)addFood(P,amt*ANIMALS[a].rate/base,ANIMALS[a].sub)}}}
+  if(b.kind==='barn'&&b.animals){const P=players[b.owner],hd=hideRate(b);if(hd){const d=Math.min(hd*STEP/60*barnStaff(b)*feedF(b),roomFor(P,'deri'));if(d>0)P.res.deri=(P.res.deri||0)+d}}
+  if(b.kind==='barn'&&b.animals){const P=players[b.owner],sh=b.animals.filter(a=>a==='sheep').length;if(sh){const w=Math.min(sh*0.05*STEP*barnStaff(b)*feedF(b),roomFor(P,'yun'));if(w>0)P.res.yun=(P.res.yun||0)+w}}
+  if(b.kind==='barn'){const r=barnRate(b);if(r){const P=players[b.owner];const amt=Math.min(r*STEP*feedF(b),roomFor(P,'food'));if(amt>0){P.res.food+=amt;P.stats.gathered+=amt;let base=0;for(const a of b.animals)base+=ANIMALS[a].rate;for(const a of b.animals)addFood(P,amt*ANIMALS[a].rate/base,ANIMALS[a].sub)}}}
   if(d.atk){b.cool-=STEP;if(b.cool<=0){let best=null,bd=d.range;for(const e of units){if(e.dead||e.owner===b.owner)continue;const dist=Math.hypot(e.x-b.cx,e.y-b.cy);if(dist<bd){bd=dist;best=e}}if(best){fireArrow(b.cx,b.cy-T*b.s*0.45,best,b.kind,b.owner,null);b.cool=2}else b.cool=0.4}}
   if(b.queue.length){
     const q=b.queue[0],P=players[b.owner],mul=b.owner===1?G.aiMul:(CH().fast?20:1);
@@ -1259,6 +1312,7 @@ function tick(){
   for(const P of players)P.popCap=Math.min(200,P.popCap);if(players[0]&&CH().pop)players[0].popCap+=CH().pop;
   if(G.tick%15===0)recalcCaps();
   if(G.tick%30===0){cityUpdate();for(const r of resources){if(r.type==='sapling'&&!r.dead){r.amount+=100/480;if(r.amount>=100){r.type='tree';r.amount=r.max=RES_T.tree.amt}}}}
+  ecoSample();if(G.tick%60===0)seasonTick();
   if(G.tick%60===0){const P=players[0],n=P.pop,bn=buildings.filter(b=>b.owner===0&&b.built&&!b.dead).length;
     const eat=(k,x)=>{P.res[k]=Math.max(0,(P.res[k]||0)-x)};
     /* yemek: kişi başı dakikada 0.6 */
@@ -1501,7 +1555,7 @@ function drawBuildingShape(c,kind,x,y,owner,built,ex){
       box(c,x+W-18,y+4,6,18,'#8a7a6a','rgba(0,0,0,.45)');if(ex&&ex.burning)circ(c,x+W-15,y+2-((ANIM*7)%9),2.5+((ANIM*7)%9)*0.35,'rgba(200,200,205,.45)');
       for(let k=0;k<3;k++)box(c,x+9+k*6,y+W-12,5,6,'#f4efe8','rgba(0,0,0,.3)');
       flag(c,x+12,y+18,C.main);break}
-    case 'wheelwright':case 'soapworks':case 'papermill':case 'potter':case 'apothecary':case 'oilpress':{
+    case 'latrine':case 'compost':case 'feedmill':case 'wheelwright':case 'soapworks':case 'papermill':case 'potter':case 'apothecary':case 'oilpress':{
       gable(c,x+6,y+14,W-12,W-24,'#d8cca8','#6b7a3a','#4f5a2a');
       const ra=ANIM*(ex&&ex.burning?1.5:0);circ(c,x+W/2,y+W-14,9,'#a9a499');c.save();c.translate(x+W/2,y+W-14);c.rotate(ra);box(c,-8,-2,16,4,'#7a7468');c.restore();circ(c,x+W/2,y+W-14,2,'#3a2a1a');
       for(let k=0;k<2;k++){ell(c,x+10+k*6,y+W-8,2.4,3.5,'#c8b040');ell(c,x+10+k*6,y+W-11,1.2,1,'#8a7a2a')}
@@ -2000,7 +2054,7 @@ const CAP_TC=300,CAP_STORE=300,CAP_BLD=150;
 const CAP_GROUPS=[['Temel',['food','wood','stone']],['Maden ve yakıt',['iron','coal','yakit','alet']],['Su ve mutfak',['su','un','tuz','seker','yag']],['Tarla ürünleri',['pamuk','kahvecek','cayyap','arpa','patates','agave','pancar']],['Tekstil',['yun','deri','kumas','giysi','derigiysi','ayakkabi']],['İnşaat',['kil','tugla','kereste','cam','mobilya']],['İçecek',['icecek']]];
 const ALLRES=CAP_GROUPS.flatMap(g=>g[1]);
 /* ---- Zanaat zincirleri ---- */
-const ZG={tekerlek:['tekerlek','#8a6038'],araba:['yük arabası','#b07a40'],sabun:['sabun','#a8d0a0'],balmumu:['balmumu','#e0b040'],mum:['mum','#f4e6b0'],kagit:['kâğıt','#f0ead8'],kitap:['kitap','#9a3a3a'],kup:['küp','#c07048'],merhem:['merhem','#70a870']};
+const ZG={tekerlek:['tekerlek','#8a6038'],araba:['yük arabası','#b07a40'],sabun:['sabun','#a8d0a0'],balmumu:['balmumu','#e0b040'],mum:['mum','#f4e6b0'],kagit:['kâğıt','#f0ead8'],kitap:['kitap','#9a3a3a'],kup:['küp','#c07048'],merhem:['merhem','#70a870'],gubre:['gübre','#6a4a28'],yem:['hayvan yemi','#c9b458']};RNAME.atik='atık';RCOL.atik='#7a6a3a';
 for(const k in ZG){RNAME[k]=ZG[k][0];RCOL[k]=ZG[k][1]}
 const Z=(name,hot,cost,desc)=>({name,size:2,hp:650,cost,time:18,sight:4,age:2,hot,desc});
 Object.assign(BD,{
@@ -2019,6 +2073,14 @@ Object.assign(FPROD,{
 FPROD.oilpress.recipes[0].opt={kup:0.2};
 for(const k of ['winery','brewery','distillery'])for(const R0 of DPROD[k].recipes)R0.opt={kup:0.1};
 BUILD_GROUPS.push(['Zanaat',['wheelwright','soapworks','papermill','potter','apothecary']]);
+Object.assign(BD,{
+  latrine:Z('Tuvalet','Y',{wood:50,stone:20},'Halkın atığı burada birikir (en fazla 30). Gübrelik işçileri toplar. Yaklaşık 20 kişiye bir tane yeter.'),
+  compost:Z('Gübrelik','U',{wood:80,stone:30},'İşçiler tuvaletlerden atık toplar ve gübreye çevirir. Gübre tarla verimini %35 artırır.'),
+  feedmill:Z('Yem Değirmeni','I',{wood:110,stone:50},'Buğday veya mısırdan hayvan yemi yapar. Yemsiz hayvan çiftliği düşük verimle çalışır.')});
+Object.assign(SLOTS,{compost:2,feedmill:2});
+Object.assign(FPROD,{compost:{rate:0.2,recipes:[{in:{atik:2},out:'gubre',n:1}]},
+  feedmill:{rate:0.3,recipes:[{in:{wheat:1},out:'yem',n:1},{in:{corn:1},out:'yem',n:1}]}});
+BUILD_GROUPS[BUILD_GROUPS.length-1][1].push('latrine','compost','feedmill');
 CAP_GROUPS.push(['Zanaat',Object.keys(ZG)]);ALLRES.push(...Object.keys(ZG));
 const resOfProduct=k=>GARMENTS[k]?'giysi':SHOES[k]?'ayakkabi':k==='ekmek'||FOODS[k]?'food':DRINKS[k]?'icecek':RNAME[k]?k:null;
 const capCache={};
@@ -2527,7 +2589,7 @@ function serialize(){
   return{v:1,rx:10,n:N,t:G.t,diff:G.diff,seed:G.seed,goal:G.goalDone,ch:G.ch||{},nextId,water:rle(terrain),expl:rle(expl),
     res:resources.filter(r=>!r.dead).map(r=>r.type==='meat'?[r.id,r.ty*N+r.tx,RT.indexOf(r.type),r1(r.amount),r.src]:[r.id,r.ty*N+r.tx,RT.indexOf(r.type),r1(r.amount)]),
     w:wild.filter(w=>!w.dead).map(w=>[w.id,w.kind,r1(w.x),r1(w.y),r1(w.hp),r1(w.home.x),r1(w.home.y)]),
-    b:buildings.filter(b=>!b.dead).map(b=>({i:b.id,o:b.owner,k:b.kind,x:b.tx,y:b.ty,hp:r1(b.hp),bu:b.built?1:0,p:Math.round(b.prog*1e4)/1e4,q:b.queue.map(q=>[q.type,q.kind||0,q.age||0,r1(q.t)]),r:b.rally?[r1(b.rally.x),r1(b.rally.y),ref(b.rally.target)]:0,cr:b.crop||0,g:r1(b.grow||0),an:b.animals||0,lv:b.lvl||0,fo:b.fuelOn===false?0:1,md:b.mode||0,iv:b.inv||0})),
+    b:buildings.filter(b=>!b.dead).map(b=>({i:b.id,o:b.owner,k:b.kind,x:b.tx,y:b.ty,hp:r1(b.hp),bu:b.built?1:0,p:Math.round(b.prog*1e4)/1e4,q:b.queue.map(q=>[q.type,q.kind||0,q.age||0,r1(q.t)]),r:b.rally?[r1(b.rally.x),r1(b.rally.y),ref(b.rally.target)]:0,cr:b.crop||0,g:r1(b.grow||0),an:b.animals||0,lv:b.lvl||0,fo:b.fuelOn===false?0:1,md:b.mode||0,iv:b.inv||0,at:b.atik||0})),
     u:units.filter(u=>!u.dead).map(u=>({i:u.id,o:u.owner,k:u.kind,x:r1(u.x),y:r1(u.y),hp:r1(u.hp),s:u.state,t:ref(u.target),ph:u.phase||0,rt:u.resType||0,c:u.carry?[u.carry.type,r1(u.carry.amt)]:0,am:u.amoveDest||0,dst:u.state==='move'&&u.path&&u.path.length?u.path[u.path.length-1]:0,f:u.face,lt:u.leather?1:0,hl:u.haul||0})),
     pl:players.map(P=>({gy:P.giyim,ay:P.ayak,dr:P.drink,res:P.res,age:P.age,st:P.stats,tech:P.tech,food:P.food,mp:P.mprice})),
     ai:{attackAt:AI.attackAt,waveSize:AI.waveSize,waves:AI.waves,home:AI.home},
@@ -2542,7 +2604,7 @@ function restore(S){
   for(let[id,i,ti,amt,src]of S.res){const type=RT[ti];if(!S.rx&&type!=='meat'&&type!=='sapling')amt*=10;const tx=i%N,ty=(i/N)|0;if(type==='meat'){resById.set(id,mkMeat(id,tx,ty,amt,src||'deer'));continue}const r={id,t:'r',type,tx,ty,cx:tx*T+T/2,cy:ty*T+T/2,amount:amt,max:Math.max(amt,RES_T[type].amt),v:hash(tx,ty,7)};resAt[i]=r;block[i]++;resources.push(r);resById.set(id,r)}
   paintTerrain();
   for(const[id,kind,x,y,hp,hx,hy]of(S.w||[])){const w=mkWild(kind,x/T-0.5,y/T-0.5);if(!w)continue;byId.delete(w.id);w.id=id;byId.set(id,w);w.hp=hp;w.home={x:hx,y:hy}}
-  for(const d of S.b){const b=mkBuilding(d.o,d.k,d.x,d.y,!!d.bu);byId.delete(b.id);b.id=d.i;byId.set(b.id,b);if(d.fo===0)b.fuelOn=false;if(d.md)b.mode=d.md;if(d.iv)b.inv=d.iv;if(d.lv&&lvTable(b)){b.lvl=d.lv;b.maxHp=lvTable(b)[d.lv].hp}b.hp=d.hp;b.prog=d.p;if(d.cr)b.crop=d.cr;b.grow=d.g||0;if(d.an)b.animals=d.an;
+  for(const d of S.b){const b=mkBuilding(d.o,d.k,d.x,d.y,!!d.bu);byId.delete(b.id);b.id=d.i;byId.set(b.id,b);if(d.fo===0)b.fuelOn=false;if(d.md)b.mode=d.md;if(d.iv)b.inv=d.iv;if(d.at)b.atik=d.at;if(d.lv&&lvTable(b)){b.lvl=d.lv;b.maxHp=lvTable(b)[d.lv].hp}b.hp=d.hp;b.prog=d.p;if(d.cr)b.crop=d.cr;b.grow=d.g||0;if(d.an)b.animals=d.an;
     b.queue=d.q.map(([type,kind,age,t])=>({type,kind:kind||undefined,age:age||undefined,t,total:type==='unit'?UD[kind].time:type==='tech'?TECH[kind].time:type==='upg'?lvTable(b)[kind].time:AGES[age].time,cost:type==='unit'?UD[kind].cost:type==='tech'?TECH[kind].cost:type==='upg'?lvTable(b)[kind].cost:AGES[age].cost,blocked:false}))}
   const saved=[];
   for(const d of S.u){const u=mkUnit(d.o,d.k,d.x,d.y);byId.delete(u.id);u.id=d.i;byId.set(u.id,u);u.hp=d.hp;u.face=d.f||1;if(d.lt)u.leather=true;u.saveHaul=d.hl||null;u.carry=d.c?{type:d.c[0],amt:d.c[1]}:null;saved.push([u,d])}
@@ -2559,7 +2621,7 @@ function restore(S){
     else if(d.s==='move'&&d.dst)setMove(u,d.dst.x,d.dst.y);
   }
   players.forEach((P,i)=>{const d=S.pl[i];P.res=Object.assign({food:0,wood:0,gold:0,stone:0,iron:0,coal:0,yakit:0,alet:0,yun:0,pamuk:0,deri:0,kumas:0,giysi:40,derigiysi:0,un:0,su:60,ayakkabi:30,icecek:0,kahvecek:0,cayyap:0,arpa:0,patates:0,agave:0,kil:0,tugla:0,kereste:0,mobilya:0,cam:0,tuz:0,seker:0,yag:0,pancar:0},d.res);P.drink=d.dr||{};P.giyim=d.gy||{gomlek:P.res.giysi||0};P.ayak=d.ay||{carik:P.res.ayakkabi||0};P.mprice=Object.assign({},MBASE,d.mp||{});P.tech=d.tech||{};P.food=d.food||{erzak:P.res.food};P.age=d.age;P.stats=d.st});
-  AI={next:G.t+1,attackAt:S.ai.attackAt,waveSize:S.ai.waveSize,waves:S.ai.waves,rebal:G.t,home:S.ai.home};
+  AI={next:G.t+1,attackAt:(S.diff==='normal'||S.diff==='easy')&&!S.ai.waves?Math.max(S.ai.attackAt,DIFF[S.diff].first):S.ai.attackAt,waveSize:S.ai.waveSize,waves:S.ai.waves,rebal:G.t,home:S.ai.home};
   groups=S.grp||{};nextId=S.nextId;
   startUI();cam.z=S.cam.z||1;cam.x=S.cam.x;cam.y=S.cam.y;clampCam();
   toast('Oyun yüklendi','good');
