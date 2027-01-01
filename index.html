@@ -723,8 +723,15 @@ function updJob(u){
   const b=u.target;if(!b||b.dead||!b.built||!SLOTS[b.kind]){clearTask(u);return}
   if(!u.haul&&u.owner===0&&(u.haulT||0)<=G.t){u.haulT=G.t+0.5;u.haul=pickHaul(u,b);if(u.haul){u.path=null;u.pathReq=null;u.gk=''}}
   const h=u.haul;
+  if(h&&h.out){
+    const P=players[u.owner],d=nearestDrop(u.owner,u.x,u.y,'atik');
+    const a=d?approach(u,bRect(d),true,24):-1;
+    if(a===-1){b.atik=(b.atik||0)+h.amt;u.haul=null;u.latT=G.t+5;u.gk=''}
+    else if(a===true){const x=Math.max(0,Math.min(h.amt,roomFor(P,'atik')));storeAdd(P,'atik',x);b.atik=(b.atik||0)+h.amt-x;u.haul=null;u.latT=G.t+3;u.path=null;u.gk=''}
+    return;
+  }
   if(h&&h.amt<=0){
-    const P=players[u.owner],d=h.k==='atik'?fullest():nearestDrop(u.owner,u.x,u.y,isFd(h.k)?'food':h.k);
+    const P=players[u.owner],d=nearestDrop(u.owner,u.x,u.y,isFd(h.k)?'food':h.k);
     if(!d){u.haul=null;return}
     const a=approach(u,bRect(d),true,24);
     if(a===-1){u.haul=null;u.haulT=G.t+5;u.gk=''}
@@ -735,6 +742,7 @@ function updJob(u){
   if(a===true){
     if(h){b.inv=b.inv||{};b.inv[h.k]=(b.inv[h.k]||0)+h.amt;u.haul=null;u.haulT=0}
     u.working=true;u.anim+=STEP*6;u.face=b.cx>=u.x?1:-1;b.wk=(b.wk||0)+1;
+    if(b.kind==='latrine'&&u.owner===0&&(b.atik||0)>=3&&(u.latT||0)<=G.t&&roomFor(players[0],'atik')>=1){const x=Math.min(10,b.atik);b.atik-=x;u.haul={k:'atik',q:x,amt:x,out:true};u.path=null;u.pathReq=null;u.gk=''}
   }
 }
 function addWorker(b){const sl=SLOTS[b.kind],as=assigned(b);if(as.length>=sl){toast(`${bName(b)} dolu: en fazla ${sl} kişi çalışabilir`);return}
@@ -1021,8 +1029,8 @@ const latrines=()=>buildings.filter(b=>b.kind==='latrine'&&b.built&&!b.dead&&b.o
 const fullest=()=>latrines().sort((a,b)=>(b.atik||0)-(a.atik||0))[0];
 const feedF=b=>b.owner!==0?1:b.fed?1.2:0.6;
 function fert(u){const P=players[0],x=0.015*STEP;if(u.owner!==0||seasonNo()===3||(P.res.gubre||0)<x)return 1;P.res.gubre-=x;return 1.35}
-const storeAmt=(P,k)=>k==='atik'?((fullest()||{}).atik||0):Math.max(0,isFd(k)?Math.min((P.food&&P.food[k])||0,P.res.food):(P.res[k]||0));
-function storeAdd(P,k,x){if(k==='atik'){const l=fullest();if(l)l.atik=Math.max(0,(l.atik||0)+x);return}if(isFd(k)){P.food=P.food||{};P.food[k]=(P.food[k]||0)+x;P.res.food+=x}else P.res[k]=(P.res[k]||0)+x}
+const storeAmt=(P,k)=>Math.max(0,isFd(k)?Math.min((P.food&&P.food[k])||0,P.res.food):(P.res[k]||0));
+function storeAdd(P,k,x){if(isFd(k)){P.food=P.food||{};P.food[k]=(P.food[k]||0)+x;P.res.food+=x}else P.res[k]=(P.res[k]||0)+x}
 function pickHaul(u,b){
   const need=needsOf(b);if(!need)return null;const P=players[u.owner],inv=b.inv||{};let best=null,low=0.25;
   for(const g of need){
@@ -1049,6 +1057,7 @@ const SEASON=300,SEASONS=[['🌱 İlkbahar',0.8],['☀️ Yaz',1],['🍂 Sonbaha
 const seasonNo=()=>Math.floor(G.t/SEASON)%4;
 /* ---- Köylü bilgileri ---- */
 function vilHTML(u){
+  if(u&&u.kind==='latrine'&&u.owner===0&&u.built)return `<div>Tuvalette bekleyen atık: <b>${(u.atik||0).toFixed(1)}</b> / 30 · Depodaki atık: <b>${(players[0].res.atik||0).toFixed(1)}</b></div>`;
   if(!u||u.t!=='u'||u.owner!==0||!isWorker(u.kind))return '';
   const P=players[0],c=cityOf(0),fed=P.res.food>=1,cold=seasonNo()===3&&P.res.wood<1,clothed=c.clo>0;
   const pct=x=>Math.round(Math.max(0,Math.min(1,x))*100);
@@ -2069,7 +2078,7 @@ const CAP_TC=300,CAP_STORE=300,CAP_BLD=150;
 const CAP_GROUPS=[['Temel',['food','wood','stone']],['Maden ve yakıt',['iron','coal','yakit','alet']],['Su ve mutfak',['su','un','tuz','seker','yag']],['Tarla ürünleri',['pamuk','kahvecek','cayyap','arpa','patates','agave','pancar']],['Tekstil',['yun','deri','kumas','giysi','derigiysi','ayakkabi']],['İnşaat',['kil','tugla','kereste','cam','mobilya']],['İçecek',['icecek']]];
 const ALLRES=CAP_GROUPS.flatMap(g=>g[1]);
 /* ---- Zanaat zincirleri ---- */
-const ZG={tekerlek:['tekerlek','#8a6038'],araba:['yük arabası','#b07a40'],sabun:['sabun','#a8d0a0'],balmumu:['balmumu','#e0b040'],mum:['mum','#f4e6b0'],kagit:['kâğıt','#f0ead8'],kitap:['kitap','#9a3a3a'],kup:['küp','#c07048'],merhem:['merhem','#70a870'],gubre:['gübre','#6a4a28'],yem:['hayvan yemi','#c9b458']};RNAME.atik='atık';RCOL.atik='#7a6a3a';
+const ZG={tekerlek:['tekerlek','#8a6038'],araba:['yük arabası','#b07a40'],sabun:['sabun','#a8d0a0'],balmumu:['balmumu','#e0b040'],mum:['mum','#f4e6b0'],kagit:['kâğıt','#f0ead8'],kitap:['kitap','#9a3a3a'],kup:['küp','#c07048'],merhem:['merhem','#70a870'],gubre:['gübre','#6a4a28'],yem:['hayvan yemi','#c9b458'],atik:['atık','#7a6a3a']};
 for(const k in ZG){RNAME[k]=ZG[k][0];RCOL[k]=ZG[k][1]}
 const Z=(name,hot,cost,desc)=>({name,size:2,hp:650,cost,time:18,sight:4,age:2,hot,desc});
 Object.assign(BD,{
@@ -2089,10 +2098,10 @@ FPROD.oilpress.recipes[0].opt={kup:0.2};
 for(const k of ['winery','brewery','distillery'])for(const R0 of DPROD[k].recipes)R0.opt={kup:0.1};
 BUILD_GROUPS.push(['Zanaat',['wheelwright','soapworks','papermill','potter','apothecary']]);
 Object.assign(BD,{
-  latrine:Z('Tuvalet','Y',{wood:50,stone:20},'Halkın atığı burada birikir (en fazla 30). Gübrelik işçileri toplar. Yaklaşık 20 kişiye bir tane yeter.'),
+  latrine:Z('Tuvalet','Y',{wood:50,stone:20},'Halkın atığı burada birikir (en fazla 30). Çalışanları atığı depoya taşır, Gübrelik oradan alır. Yaklaşık 20 kişiye bir tane yeter.'),
   compost:Z('Gübrelik','U',{wood:80,stone:30},'İşçiler tuvaletlerden atık toplar ve gübreye çevirir. Gübre tarla verimini %35 artırır.'),
   feedmill:Z('Yem Değirmeni','I',{wood:110,stone:50},'Buğday veya mısırdan hayvan yemi yapar. Yemsiz hayvan çiftliği düşük verimle çalışır.')});
-Object.assign(SLOTS,{compost:2,feedmill:2});
+Object.assign(SLOTS,{latrine:2,compost:2,feedmill:2});
 Object.assign(FPROD,{compost:{rate:0.2,recipes:[{in:{atik:2},out:'gubre',n:1}]},
   feedmill:{rate:0.3,recipes:[{in:{wheat:1},out:'yem',n:1},{in:{corn:1},out:'yem',n:1}]}});
 BUILD_GROUPS[BUILD_GROUPS.length-1][1].push('latrine','compost','feedmill');
