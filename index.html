@@ -419,6 +419,13 @@ function addDrink(P,k,a){P.drink=P.drink||{};P.drink[k]=(P.drink[k]||0)+a;P.res.
 function sellDrinks(P,amt,kinds){P.drink=P.drink||{};const ks=(kinds||Object.keys(DRINKS)).filter(k=>(P.drink[k]||0)>1e-6);let tot=0;for(const k of ks)tot+=P.drink[k];if(tot<amt)return 0;let val=0;for(const k of ks){const t=amt*P.drink[k]/tot;P.drink[k]-=t;val+=t*DRINKS[k].val}P.res.icecek=Math.max(0,(P.res.icecek||0)-amt);return val}
 const MBASE={food:60,wood:60,stone:80,iron:120,coal:100,yakit:110,alet:160,giysi:220,tugla:150,kereste:120,mobilya:280,cam:220};
 const MKEYS={food:['Q','A'],wood:['W','S'],stone:['E','D'],iron:['R','F'],coal:['T','G'],yakit:['Y','J'],alet:['U','K'],giysi:['I','L'],tugla:['O','Z'],kereste:['P','X'],mobilya:['B','C'],cam:['N','V']};
+function tradeBulk(P,k,buy){
+  const start=P.res.gold,say=toast;let n=0,why='';
+  toast=(m,t)=>{if(t==='warn')why=m};
+  for(;n<10;n++){const before=P.res.gold;trade(P,k,buy);if(P.res.gold===before)break}
+  toast=say;
+  toast(n?`${n*100} ${RNAME[k]} ${buy?'alındı':'satıldı'}: ${buy?'−':'+'}${Math.round(Math.abs(P.res.gold-start))} altın${n<10&&why?' · '+why:''}`:why||'İşlem yapılamadı',n?'good':'warn');
+}
 function trade(P,k,buy){
   const pr=P.mprice[k];
   if(buy){const c=Math.round(pr*1.3);if(P.res.gold<c){toast('Yeterli altın yok','warn');return}if(roomFor(P,k)<100){toast(`${RNAME[k]} deposunda yer yok`,'warn');return}P.res.gold-=c;P.res[k]+=100;if(k==='food')addFood(P,100,'erzak');P.mprice[k]=pr*1.04;toast(`100 ${RNAME[k]} alındı: −${c} altın`,'good')}
@@ -1924,8 +1931,9 @@ function render(){
   for(const w of wild){if(w.dead||!inView(w.x,w.y,30)||!visAt(w.x,w.y))continue;items.push({y:w.y,w})}
   items.sort((a,b)=>a.y-b.y);
   for(const it of items){if(it.w){if(selSet.has(it.w)){ctx.beginPath();ctx.ellipse(it.w.x,it.w.y+1,12,5,0,0,7);ctx.strokeStyle='#f0d27a';ctx.lineWidth=1.6;ctx.stroke()}drawWild(ctx,it.w)}else if(it.u)drawUnit(it.u,selSet);else if(it.b)drawBuilding(it.b,selSet,now);else drawRes(ctx,it.r)}
-  for(const b of buildings){if(b.owner!==0||b.dead||!b.staff||b.kind==='barn'||b.kind==='farm')continue;const x=b.cx,y=(b.ty+b.s)*T-7;
-    ctx.fillStyle='rgba(28,20,12,.85)';ctx.fillRect(x-14,y-8,28,14);ctx.fillStyle='#ffe9b0';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('👤 '+b.staff,x,y)}
+  const hid=new Map();for(const u of units)if(u.owner===0&&!u.dead&&inside(u))hid.set(u.target,(hid.get(u.target)||0)+1);
+  for(const[t,n]of hid){const x=t.cx,y=t.t==='b'?(t.ty+t.s)*T-7:t.cy+10;
+    ctx.fillStyle='rgba(28,20,12,.85)';ctx.fillRect(x-14,y-8,28,14);ctx.fillStyle='#ffe9b0';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('👤 '+n,x,y)}
   for(const p of projs){if(!visAt(p.x,p.y)&&p.owner!==0)continue;if(p.ak==='cannon'){circ(ctx,p.x,p.y,3.6,'#1a1a1e');continue}if(p.ak==='musket'){circ(ctx,p.x,p.y,1.4,'#2a2a2a');continue}ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.ang);ln(ctx,-9,0,0,0,'#efe3c6',1.3);ln(ctx,-9,0,-11,-1.5,'#c94a3a',1);ctx.restore()}
   for(const f of fx){const k=f.t/f.life;ctx.globalAlpha=1-k;
     if(f.k==='hit')circ(ctx,f.x,f.y,2+k*6,'#ffd37a');
@@ -1981,7 +1989,13 @@ function drawCapTip(e){
     ctx.textAlign='right';ctx.fillStyle=f>=0.95?'#ff8a7a':'#f0e6cf';ctx.fillText(isAll&&r.bold?`%${Math.round(f*100)}`:`${r.v}/${r.c}`,sx+W-8,y)});
   if(isAll){ctx.textAlign='left';ctx.font='500 10.5px "Alegreya Sans",system-ui,sans-serif';ctx.fillStyle='#a6977c';ctx.fillText('En dolu mallar · tümü için Depolar düğmesi',sx+9,sy+H-9)}
 }
-const inside=u=>u.state==='job'&&u.working&&u.target&&u.target.kind!=='barn';
+function inside(u){
+  const t=u.target;if(!u.working||!t)return false;
+  if(u.state==='job')return true;
+  if(u.state==='build'||u.state==='repair')return false;
+  if(t.t==='b')return t.kind==='farm'&&!!t.built;
+  return !!RES_T[t.type]&&['gold','stone','iron','coal'].includes(RES_T[t.type].kind);
+}
 function drawUnit(u,selSet){
   if(inside(u))return;
   ctx.save();ctx.translate(u.x,u.y);
@@ -2248,13 +2262,13 @@ function getCmds(){
     if(b.kind==='mill'){const on=b.fuelOn!==false;out.push({key:'Q',icon:iconFor('mill'),name:on?'Öğütmeyi durdur':'Öğütmeyi başlat',desc:'Açıkken saniyede 0,6 tahılı (buğday ya da mısır) una öğütür.',act:()=>{b.fuelOn=!on;toast(on?'Değirmen durdu':'Değirmen çalışıyor','good')}})}
     if(b.kind==='smith'){const on=b.fuelOn!==false;out.push({key:'R',icon:iconFor('alet_icon'),name:on?'Alet üretimini durdur':'Alet üretimini başlat',desc:'Açıkken dakikada 15 alet üretir. Her alet 1 demir ve yarım kömür harcar, kömür yoksa yakıt kullanır.',act:()=>{b.fuelOn=!on;toast(on?'Alet üretimi durdu':'Alet üretimi başladı','good')}})}
     if(b.kind==='lumber'){const on=b.fuelOn!==false;out.push({key:'W',icon:iconFor('yakit_icon'),name:on?'Yakıt fırınını kapat':'Yakıt fırınını aç',desc:'Açıkken saniyede 1 odunu yarım yakıta çevirir. Odun 50\'nin altına inince durur.',act:()=>{b.fuelOn=!on;toast(on?'Fırın kapatıldı':'Fırın açıldı','good')}})}
-    if(b.kind==='market'&&b.staff>0)for(const k of Object.keys(MBASE)){const pr=P.mprice[k],bc=Math.round(pr*1.3);out.push({key:MKEYS[k][0],icon:iconFor('sell_'+k),name:`100 ${RNAME[k]} sat`,cost:{[k]:100},desc:`Karşılığında ${Math.round(pr)} altın alırsın.`,act:()=>trade(P,k,false)});out.push({key:MKEYS[k][1],icon:iconFor('buy_'+k),name:`100 ${RNAME[k]} al`,cost:{gold:bc},desc:`${bc} altına 100 ${RNAME[k]} alırsın.`,act:()=>trade(P,k,true)})}
+    if(b.kind==='market'&&b.staff>0)for(const k of Object.keys(MBASE)){const pr=P.mprice[k],bc=Math.round(pr*1.3);out.push({key:MKEYS[k][0],icon:iconFor('sell_'+k),name:`100 ${RNAME[k]} sat`,cost:{[k]:100},desc:`Karşılığında ${Math.round(pr)} altın alırsın. Ctrl+tık: 1000 adet.`,act:()=>trade(P,k,false),bulk:()=>tradeBulk(P,k,false)});out.push({key:MKEYS[k][1],icon:iconFor('buy_'+k),name:`100 ${RNAME[k]} al`,cost:{gold:bc},desc:`${bc} altına 100 ${RNAME[k]} alırsın. Ctrl+tık: 1000 adet.`,act:()=>trade(P,k,true),bulk:()=>tradeBulk(P,k,true)})}
     if(b.kind==='smith')for(const k in TECH){const tc=TECH[k],busy=buildings.some(o=>o.owner===0&&o.queue.some(q=>q.type==='tech'&&q.kind===k));out.push({key:tc.key,icon:iconFor('tech_'+k),name:tc.name,cost:tc.cost,lock:P.tech[k]?'Araştırıldı':busy?'Araştırılıyor':null,desc:tc.desc,act:()=>enqueue(b,'tech',k)})}
     if(b.kind==='tc'&&P.age<AGES.length-1){const a=AGES[P.age+1],busy=buildings.some(o=>o.owner===0&&o.queue.some(q=>q.type==='age'));out.push({key:'W',icon:iconFor('age'+(P.age+1)),name:a.to,cost:a.cost,lock:busy?'Araştırma sürüyor':null,desc:a.desc,act:()=>enqueue(b,'age')})}
   }
   return out;
 }
-function runCmd(c){if(!c)return;if(c.lock){toast(c.lock);return}c.act();panelSig=''}
+function runCmd(c,many){if(!c)return;if(many&&c.bulk){c.bulk();panelSig='';return}if(c.lock){toast(c.lock);return}c.act();panelSig=''}
 function startPlacing(k){const P=players[0];if(!canAfford(P,BD[k].cost)){toast(missing(P,BD[k].cost),'warn');return}placing=k}
 function statusOf(e){
   const base=statusOf0(e);
@@ -2440,7 +2454,7 @@ document.querySelectorAll('.res.click').forEach(el=>el.addEventListener('click',
 $('foodPop').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-loc]');if(b)locate(b.dataset.loc)});
 document.addEventListener('pointerdown',e=>{const fp=$('foodPop');if(!fp.hidden&&!e.target.closest('#foodPop')&&!e.target.closest('[data-res="food"]'))fp.hidden=true});
 function showTip(c){const t=$('tip');if(!c){t.hidden=true;return}t.innerHTML=`<b>${c.name}</b> <span style="color:var(--muted)">(${c.key})${c.cntB||c.cntU?` · elinde ${cmdCount(c)} tane · sağ tık: en yakınını göster`:''}</span>${c.cost?`<div class="tc">${Object.keys(c.cost).map(k=>`<span>${resIcon(k)}${c.cost[k]} ${RNAME[k]||k}</span>`).join('')}</div>`:''}${c.lock?`<p style="color:var(--bad)">${c.lock}</p>`:''}${c.desc?`<p>${c.desc}</p>`:''}`;t.hidden=false}
-$('cmds').addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb){buildTab=tb.dataset.tab;panelSig='';return}const b=e.target.closest('.cmd');if(b)runCmd(cmdList[+b.dataset.i])});
+$('cmds').addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb){buildTab=tb.dataset.tab;panelSig='';return}const b=e.target.closest('.cmd');if(b)runCmd(cmdList[+b.dataset.i],e.ctrlKey||e.metaKey)});
 $('cmds').addEventListener('mouseover',e=>{const b=e.target.closest('.cmd');showTip(b?cmdList[+b.dataset.i]:null)});
 $('cmds').addEventListener('mouseleave',()=>showTip(null));
 $('info').addEventListener('click',e=>{
