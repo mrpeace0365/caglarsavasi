@@ -1056,7 +1056,9 @@ function updBuilding(b){produceLocal(b)}
 const SEASON=300,SEASONS=[['🌱 İlkbahar',0.8],['☀️ Yaz',1],['🍂 Sonbahar',1.25],['❄️ Kış',0]];
 const seasonNo=()=>Math.floor(G.t/SEASON)%4;
 /* ---- Köylü bilgileri ---- */
+const cropCount=k=>buildings.filter(b=>b.owner===0&&!b.dead&&b.kind==='farm'&&(b.crop||'wheat')===k).length;
 function vilHTML(u){
+  if(u&&u.kind==='farm'&&u.owner===0){const l=Object.keys(CROPS).filter(cropCount);return `<div>Tüm tarlalar: ${l.map(k=>`${CROPS[k].name} <b>${cropCount(k)}</b>`).join(' · ')}</div>`}
   if(u&&u.kind==='latrine'&&u.owner===0&&u.built)return `<div>Tuvalette bekleyen atık: <b>${(u.atik||0).toFixed(1)}</b> / 30 · Depodaki atık: <b>${(players[0].res.atik||0).toFixed(1)}</b></div>`;
   if(!u||u.t!=='u'||u.owner!==0||!isWorker(u.kind))return '';
   const P=players[0],c=cityOf(0),fed=P.res.food>=1,cold=seasonNo()===3&&P.res.wood<1,clothed=c.clo>0;
@@ -2203,7 +2205,7 @@ function getCmds(){
   if(bs.length===1){
     const b=bs[0],d=BD[b.kind];
     if(!b.built){out.push({key:'X',icon:X_ICON,name:'İnşaatı iptal et',desc:'Maliyetin tamamı geri verilir.',act:()=>{refund(P,d.cost);kill(b,null);P.stats.lost--}});return out}
-    if(b.kind==='farm')for(const k in CROPS){const cr=CROPS[k],cur=(b.crop||'wheat')===k;out.push({key:cr.key,icon:iconFor('crop_'+k),name:cr.name+(cur?' (ekili)':' ek'),cost:cur?null:cr.cost,lock:cropLock(0,k,b),desc:cr.desc+(cur?'':' Ekim yapınca büyüme sıfırlanır.'),act:()=>setCrop(b,k)})}
+    if(b.kind==='farm')for(const k in CROPS){const cr=CROPS[k],cur=(b.crop||'wheat')===k;out.push({key:cr.key,icon:iconFor('crop_'+k),num:cropCount(k),name:cr.name+(cur?' (ekili)':' ek')+` · ${cropCount(k)} tarlada`,cost:cur?null:cr.cost,lock:cropLock(0,k,b),desc:cr.desc+(cur?'':' Ekim yapınca büyüme sıfırlanır.'),act:()=>setCrop(b,k)})}
     if(d.train)for(const k of d.train){const ud=UD[k];out.push({key:ud.hot,icon:iconFor(k),name:ud.name+' eğit',cost:ud.cost,lock:ud.age>P.age?`${AGES[ud.age].name} gerekli`:null,desc:ud.desc+` Can ${ud.hp}, saldırı ${ud.atk}.`,cntU:k,act:()=>enqueue(b,'unit',k)})}
     if(b.kind==='house'&&(b.lvl||1)<HOUSE_LV.length-1){const lv=(b.lvl||1)+1,L=HOUSE_LV[lv],busy=b.queue.length>0;
       out.push({key:'Q',icon:iconFor('house'+lv),name:`${L.name} yap`,cost:L.cost,lock:busy?'Geliştirme sürüyor':L.age>P.age?`${AGES[L.age].name} gerekli`:null,desc:L.desc,act:()=>enqueue(b,'upg')});
@@ -2323,7 +2325,7 @@ function renderPanel(){
     const groupsK={};for(const e of sel){const k=e.kind+':'+e.owner;(groupsK[k]=groupsK[k]||[]).push(e)}
     info.innerHTML=`<div class="multi">${Object.entries(groupsK).map(([k,a])=>`<button class="mg" type="button" data-kind="${k}" title="${(UD[a[0].kind]||BD[a[0].kind]).name}"><img src="${iconFor(a[0].kind,a[0].owner)}" alt=""><span>${a.length}</span></button>`).join('')}</div>`;
   }
-  $('cmds').innerHTML=cmdList.map((c,i)=>c.tabs?`<div class="tabs" role="tablist">${c.tabs.map(([t,n])=>`<button type="button" role="tab" aria-selected="${t===buildTab}" class="tab${t===buildTab?' on':''}" data-tab="${t}">${t} <small>${n}</small></button>`).join('')}</div>`:c.hidden?'':c.label?`<div class="cgrp">${c.label}</div>`:`<button class="cmd${c.lock?' locked':''}" type="button" data-i="${i}" aria-label="${c.name}"><span class="hk">${c.key}</span>${c.cntB||c.cntU?`<span class="cnt" data-cnt="${i}">${cmdCount(c)||''}</span>`:''}<img src="${c.icon}" alt=""><span class="cst">${c.cost?costHtml(c.cost):''}</span></button>`).join('');
+  $('cmds').innerHTML=cmdList.map((c,i)=>c.tabs?`<div class="tabs" role="tablist">${c.tabs.map(([t,n])=>`<button type="button" role="tab" aria-selected="${t===buildTab}" class="tab${t===buildTab?' on':''}" data-tab="${t}">${t} <small>${n}</small></button>`).join('')}</div>`:c.hidden?'':c.label?`<div class="cgrp">${c.label}</div>`:`<button class="cmd${c.lock?' locked':''}" type="button" data-i="${i}" aria-label="${c.name}"><span class="hk">${c.key}</span>${c.num!==undefined?`<span style="position:absolute;right:2px;bottom:2px;background:#1c140c;color:#ffe9b0;border-radius:6px;padding:0 5px;font:bold 12px sans-serif">${c.num}</span>`:''}${c.cntB||c.cntU?`<span class="cnt" data-cnt="${i}">${cmdCount(c)||''}</span>`:''}<img src="${c.icon}" alt=""><span class="cst">${c.cost?costHtml(c.cost):''}</span></button>`).join('');
   $('tip').hidden=true;
   liveUpdate();
 }
